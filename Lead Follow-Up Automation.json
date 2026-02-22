@@ -1,0 +1,472 @@
+{
+  "name": "Lead Follow-Up Automation",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        -48
+      ],
+      "id": "ce8c0064-75e8-4d6c-b4c1-dc54519c01b7",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "name": "Replace Me",
+      "typeVersion": 1,
+      "position": [
+        672,
+        0
+      ],
+      "id": "f674b732-7374-400c-b208-ffbf3d822d62"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={\"model\":\"llama-3.3-70b-versatile\",\"messages\":[{\"role\":\"system\",\"content\":\"You are an expert business strategist with 20 years of experience. Always give exactly 3 brand new strategies that are completely different from any previously suggested ones.\"},{\"role\":\"user\",\"content\":\"Business Type: {{ $('Code in JavaScript').first().json.business_type }}\\nBusiness Challenge: {{ $('Code in JavaScript').first().json.challenge }}\\n\\nStrategies already suggested - DO NOT repeat these:\\n{{ $('Code in JavaScript').first().json.cleaned_previous_strategies }}\\n\\nGive 3 completely NEW and different strategies.\\n\\nFormat:\\nStrategy 1: [title]\\n[explanation]\\n\\nStrategy 2: [title]\\n[explanation]\\n\\nStrategy 3: [title]\\n[explanation]\"}]}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1120,
+        -192
+      ],
+      "id": "11b6e8d3-dc82-4292-8c5b-da0d971cd4a1",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "leads",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "status",
+              "condition": "eq",
+              "keyValue": "new"
+            },
+            {
+              "keyName": "follow_up_count",
+              "condition": "lt",
+              "keyValue": "3"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        224,
+        -48
+      ],
+      "id": "2809275f-80f5-47d1-a3d2-96c5f599b5ec",
+      "name": "Get Leads",
+      "credentials": {
+        "supabaseApi": {
+          "id": "osSLp9ODRZtwv7JQ",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        448,
+        -48
+      ],
+      "id": "3de0fe50-74c2-492e-a8d7-72936a4a93e1",
+      "name": "Split In Batches"
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "strategies",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "lead_id",
+              "condition": "eq",
+              "keyValue": "={{ $('Split In Batches').item.json.id }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        672,
+        -192
+      ],
+      "id": "8fb54491-e1da-4f53-a31b-6c5c3eb1599e",
+      "name": "Get Many Strategies",
+      "credentials": {
+        "supabaseApi": {
+          "id": "osSLp9ODRZtwv7JQ",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "e7ebeea1-2c32-4660-9d9d-df6d6913d01a",
+              "leftValue": "={{ parseInt($('Split In Batches').first().json.follow_up_count) + 1 }}",
+              "rightValue": 3,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2016,
+        -192
+      ],
+      "id": "2766184d-868e-46af-a1b9-e8407910f1d2",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "tableId": "leads",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $('Split In Batches').first().json.id }}"
+            }
+          ]
+        },
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "status",
+              "fieldValue": "closed"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        2240,
+        -192
+      ],
+      "id": "7b8932c0-a716-4441-951a-1d7ab1e94056",
+      "name": "Close Lead",
+      "credentials": {
+        "supabaseApi": {
+          "id": "osSLp9ODRZtwv7JQ",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "tableId": "leads",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $('Split In Batches').first().json.id }}"
+            }
+          ]
+        },
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "follow_up_count",
+              "fieldValue": "={{ parseInt($('Split In Batches').first().json.follow_up_count) + 1 }}"
+            },
+            {
+              "fieldId": "status",
+              "fieldValue": "following_up"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        1792,
+        -192
+      ],
+      "id": "068a4be6-2504-48c4-a299-5bd703d848de",
+      "name": "Update Lead",
+      "credentials": {
+        "supabaseApi": {
+          "id": "osSLp9ODRZtwv7JQ",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Split In Batches').first().json.email }}",
+        "subject": "=New strategies for your business!",
+        "message": "=<div style=\"font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 30px; background-color: #f9f9f9;\">\n\n  <div style=\"background-color: white; padding: 30px; border-radius: 10px; box-shadow: 0 2px 5px rgba(0,0,0,0.1);\">\n\n    <h2 style=\"color: #2c3e50; margin-bottom: 20px;\">Hi {{ $('Split In Batches').first().json.name }},</h2>\n\n    <p style=\"color: #555; font-size: 15px; line-height: 1.6;\">It has been 5 days since we shared strategies for your challenge:</p>\n\n    <blockquote style=\"border-left: 4px solid #3498db; padding: 10px 20px; color: #555; font-style: italic; background-color: #f0f7ff; margin: 20px 0;\">\n      \"{{ $('Split In Batches').first().json.challenge }}\"\n    </blockquote>\n\n    <p style=\"color: #555; font-size: 15px; line-height: 1.6;\">We wanted to check in — <strong>are those strategies working for you?</strong></p>\n\n    <p style=\"color: #555; font-size: 15px;\">Please click one of the buttons below to let us know:</p>\n\n    <div style=\"margin: 30px 0;\">\n\n      <div style=\"margin-bottom: 15px;\">\n        <a href=\"https://rahulsingh9741.app.n8n.cloud/webhook/strategy-yes?email={{ $('Split In Batches').first().json.email }}&name={{ $('Split In Batches').first().json.name }}\"\n          style=\"display: block;\n                 width: 80%;\n                 margin: 0 auto;\n                 background-color: #27ae60;\n                 color: white;\n                 padding: 15px 30px;\n                 text-decoration: none;\n                 border-radius: 8px;\n                 font-size: 16px;\n                 font-weight: bold;\n                 text-align: center;\">\n          ✅ YES — The Strategies Are Helping!\n        </a>\n      </div>\n\n      <div style=\"margin-top: 15px;\">\n        <a href=\"https://rahulsingh9741.app.n8n.cloud/webhook/strategy-no?email={{ $('Split In Batches').first().json.email }}&name={{ $('Split In Batches').first().json.name }}\"\n          style=\"display: block;\n                 width: 80%;\n                 margin: 0 auto;\n                 background-color: #e74c3c;\n                 color: white;\n                 padding: 15px 30px;\n                 text-decoration: none;\n                 border-radius: 8px;\n                 font-size: 16px;\n                 font-weight: bold;\n                 text-align: center;\">\n          ❌ NO — I Need Different Strategies\n        </a>\n      </div>\n\n    </div>\n\n    <p style=\"color: #999; font-size: 13px; text-align: center; margin-top: 20px;\">\n      Simply click one of the buttons above — no reply needed!\n    </p>\n\n    <hr style=\"border: 1px solid #eee; margin: 25px 0;\"/>\n\n    <p style=\"color: #555; font-size: 14px;\">Best Regards,</p>\n    <p style=\"color: #2c3e50; font-size: 15px;\"><strong>Your Business Strategy Team</strong></p>\n\n  </div>\n\n</div>",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1568,
+        -192
+      ],
+      "id": "a4958da6-736b-442b-ba06-4b49463f3d78",
+      "name": "Gmail",
+      "webhookId": "abaa5421-a723-4599-aedd-5c2434760326",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "MFp4YqLd4Pjl1ed2",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "tableId": "strategies",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "lead_id",
+              "fieldValue": "={{ $('Split In Batches').first().json.id }}"
+            },
+            {
+              "fieldId": "strategy_text",
+              "fieldValue": "={{ $('HTTP Request').first().json.choices[0].message.content }}"
+            },
+            {
+              "fieldId": "strategy_number",
+              "fieldValue": "={{ parseInt($('Split In Batches').first().json.follow_up_count) + 2 }}"
+            },
+            {
+              "fieldId": "sent_at",
+              "fieldValue": "={{ new Date().toISOString() }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        1344,
+        -192
+      ],
+      "id": "a10ed614-f8e2-41e1-a923-5ed94fcdab5a",
+      "name": "Save Strategy",
+      "credentials": {
+        "supabaseApi": {
+          "id": "osSLp9ODRZtwv7JQ",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Get previous strategies\nconst items = $input.all();\n\nlet previousStrategies = 'None provided';\nif (items.length > 0 && items[0].json.strategy_text) {\n  previousStrategies = items\n    .map(item => item.json.strategy_text || '')\n    .join(' NEXT STRATEGY: ')\n    .replace(/[^\\w\\s.,!?()-]/g, ' ')\n    .replace(/\\s+/g, ' ')\n    .trim()\n    .substring(0, 500);\n}\n\nconst businessType = $('Split In Batches').first().json.business_type || '';\nconst challenge = $('Split In Batches').first().json.challenge || '';\n\nreturn [{\n  json: {\n    cleaned_previous_strategies: previousStrategies,\n    business_type: businessType.replace(/[^\\w\\s]/g, ' '),\n    challenge: challenge.replace(/[^\\w\\s]/g, ' ')\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        -192
+      ],
+      "id": "c49054c5-ee4f-478a-bf18-e68e9c95d27c",
+      "name": "Code in JavaScript"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Replace Me": {
+      "main": [
+        [
+          {
+            "node": "Split In Batches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Leads": {
+      "main": [
+        [
+          {
+            "node": "Split In Batches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split In Batches": {
+      "main": [
+        [
+          {
+            "node": "Get Many Strategies",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Replace Me",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Many Strategies": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Save Strategy",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Close Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Lead": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail": {
+      "main": [
+        [
+          {
+            "node": "Update Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Strategy": {
+      "main": [
+        [
+          {
+            "node": "Gmail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "df635f79-1ed9-4d13-9b61-2c2b4fa8a74a",
+  "meta": {
+    "instanceId": "e205e9f877ddd4c76ed529155232fa0f650d22412c83e1e3ce3d93005bcebb9d"
+  },
+  "id": "FNr99fwCZQgraTQ5",
+  "tags": []
+}

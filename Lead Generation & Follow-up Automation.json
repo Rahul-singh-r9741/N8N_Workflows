@@ -1,0 +1,289 @@
+{
+  "name": "Lead Generation & Follow-up Automation",
+  "nodes": [
+    {
+      "parameters": {
+        "formId": "pbKzPZ"
+      },
+      "type": "n8n-nodes-tallyforms.tallyTrigger",
+      "typeVersion": 2,
+      "position": [
+        -64,
+        0
+      ],
+      "id": "010c5adf-75ea-4e7e-ab52-6d47f4306ead",
+      "name": "Tally Trigger",
+      "webhookId": "4b089afb-5872-4462-94b6-73b78ae38ad0",
+      "executeOnce": true,
+      "credentials": {
+        "tallyApi": {
+          "id": "k6rCxZRXQXflHhBD",
+          "name": "Tally account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "0fe387f2-57ff-4cca-b54e-953afcbf6444",
+              "name": "=name",
+              "value": "={{ $json.question_24LlQb.value }}",
+              "type": "string"
+            },
+            {
+              "id": "f5187620-f18b-46ce-b6ba-0782ca7d4319",
+              "name": "=email",
+              "value": "={{ $json.question_xd2RO9.value }}",
+              "type": "string"
+            },
+            {
+              "id": "f578e2af-be7e-45f2-9d62-23e3b3bd8e38",
+              "name": "phone",
+              "value": "={{ $json.question_Zdl1qv.value }}",
+              "type": "string"
+            },
+            {
+              "id": "701e5ecb-c9be-4941-bf16-40d914b51539",
+              "name": "business_type",
+              "value": "={{ $json.question_NALbGb.value }}",
+              "type": "string"
+            },
+            {
+              "id": "2c904f52-6a35-4860-8b53-66c9c9c4e69a",
+              "name": "challenge",
+              "value": "={{ $json.question_qbOJ0k.value }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        448,
+        0
+      ],
+      "id": "2741dd3a-98c6-4814-b180-1d4cdf33f608",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Edit Fields').item.json.email }}",
+        "subject": "=Your Personalized Business Strategies are Here, {{ $('Edit Fields').item.json.name }}!",
+        "message": "=<div style=\"font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;\">\n\n  <h2 style=\"color: #2c3e50;\">Hi {{ $('Edit Fields').item.json.name }},</h2>\n\n  <p>Thank you for reaching out! Based on the challenge you shared:</p>\n\n  <blockquote style=\"border-left: 4px solid #3498db; padding-left: 15px; color: #555; font-style: italic;\">\n    \"{{ $('Edit Fields').item.json.challenge }}\"\n  </blockquote>\n\n  <p>Here are <strong>3 personalized strategies</strong> for your <strong>{{ $('Edit Fields').item.json.business_type }}</strong> business:</p>\n\n  <hr style=\"border: 1px solid #eee;\"/>\n\n  <h3 style=\"color: #2980b9;\">🔹 Strategy 1</h3>\n  <p>{{ $('Groq').item.json.choices[0].message.content.split('Strategy 2:')[0].replace('Strategy 1:', '').trim() }}</p>\n\n  <hr style=\"border: 1px solid #eee;\"/>\n\n  <h3 style=\"color: #2980b9;\">🔹 Strategy 2</h3>\n  <p>{{ $('Groq').item.json.choices[0].message.content.split('Strategy 2:')[1].split('Strategy 3:')[0].trim() }}</p>\n\n  <hr style=\"border: 1px solid #eee;\"/>\n\n  <h3 style=\"color: #2980b9;\">🔹 Strategy 3</h3>\n  <p>{{ $('Groq').item.json.choices[0].message.content.split('Strategy 3:')[1].trim() }}</p>\n\n  <hr style=\"border: 1px solid #eee;\"/>\n\n  <p>We will follow up with you in <strong>5 days</strong> to see how these strategies are working for you.</p>\n\n  <p>If you need anything in the meantime, just reply to this email!</p>\n\n  <br/>\n  <p>Best Regards,</p>\n  <p><strong>Your Business Strategy Team</strong></p>\n\n</div>",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        2096,
+        0
+      ],
+      "id": "53df1a10-c17a-457f-9e80-7c001ed0682a",
+      "name": "Send a message",
+      "webhookId": "900d3139-6a21-4feb-9fab-70052f2aff91",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "MFp4YqLd4Pjl1ed2",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "tableId": "strategies",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "lead_id",
+              "fieldValue": "={{ $('Save Lead').item.json.id }}"
+            },
+            {
+              "fieldId": "strategy_text",
+              "fieldValue": "={{ $json.choices[0].message.content }}"
+            },
+            {
+              "fieldId": "strategy_number",
+              "fieldValue": "1"
+            },
+            {
+              "fieldId": "sent_at",
+              "fieldValue": "={{ new Date().toISOString() }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        1776,
+        0
+      ],
+      "id": "b749d190-3071-4d36-b540-01f54e8caaa1",
+      "name": "Save Strategy",
+      "credentials": {
+        "supabaseApi": {
+          "id": "osSLp9ODRZtwv7JQ",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={\"model\":\"llama-3.3-70b-versatile\",\"messages\":[{\"role\":\"user\",\"content\":\"You are an expert business strategist with 20 years of experience.\\n\\nBusiness Type: {{ $('Edit Fields').item.json.business_type }}\\nBusiness Challenge: {{ $('Edit Fields').item.json.challenge }}\\n\\nGive exactly 3 clear, specific and actionable strategies to help them overcome this challenge.\\n\\nFormat as:\\nStrategy 1: [title]\\n[explanation]\\n\\nStrategy 2: [title]\\n[explanation]\\n\\nStrategy 3: [title]\\n[explanation]\"}]}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1376,
+        0
+      ],
+      "id": "ece468fb-c883-47ec-bdc6-3b3bef391877",
+      "name": "Groq"
+    },
+    {
+      "parameters": {
+        "tableId": "leads",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "name",
+              "fieldValue": "={{ $json.name }}"
+            },
+            {
+              "fieldId": "email",
+              "fieldValue": "={{ $json.email }}"
+            },
+            {
+              "fieldId": "phone",
+              "fieldValue": "={{ $json.phone }}"
+            },
+            {
+              "fieldId": "business_type",
+              "fieldValue": "={{ $json.business_type }}"
+            },
+            {
+              "fieldId": "challenge",
+              "fieldValue": "={{ $json.challenge }}"
+            },
+            {
+              "fieldId": "status",
+              "fieldValue": "new"
+            },
+            {
+              "fieldId": "follow_up_count",
+              "fieldValue": "0"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        832,
+        0
+      ],
+      "id": "181c20ba-f9f0-43d0-878a-f6deac7699f3",
+      "name": "Save Lead",
+      "credentials": {
+        "supabaseApi": {
+          "id": "osSLp9ODRZtwv7JQ",
+          "name": "Supabase account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Tally Trigger": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Save Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Strategy": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq": {
+      "main": [
+        [
+          {
+            "node": "Save Strategy",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Lead": {
+      "main": [
+        [
+          {
+            "node": "Groq",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "7468837b-3076-4b27-a8d7-4e20aa310e5a",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "e205e9f877ddd4c76ed529155232fa0f650d22412c83e1e3ce3d93005bcebb9d"
+  },
+  "id": "8vwf5jz6HMM8rmkI",
+  "tags": []
+}

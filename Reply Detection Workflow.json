@@ -1,0 +1,285 @@
+{
+  "name": "Reply Detection Workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "strategy-yes",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        -112
+      ],
+      "id": "00055896-3785-4f62-9f1e-1a603d703705",
+      "name": "Yes Webhook",
+      "webhookId": "2313c01b-c64d-4443-b0c5-2d652f58f659",
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "path": "strategy-no",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        80
+      ],
+      "id": "9ea45699-1f4e-418a-9b71-cbbea3a7d9b1",
+      "name": "No Webhook",
+      "webhookId": "5bd67fb9-0765-46f1-89f9-01be4030e758",
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "Thank you! We are glad the strategies helped! ✅",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1216,
+        -128
+      ],
+      "id": "4dee76eb-1b1c-4aac-9531-546fcc38bf4b",
+      "name": "Respond to Webhook"
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "leads",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "email",
+              "condition": "eq",
+              "keyValue": "={{ $('No Webhook').first().json.query.email }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        672,
+        80
+      ],
+      "id": "8bce0ad5-3c38-45b5-a53c-5c60f5457189",
+      "name": "Get Lead",
+      "credentials": {
+        "supabaseApi": {
+          "id": "osSLp9ODRZtwv7JQ",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={\"model\":\"llama-3.3-70b-versatile\",\"messages\":[{\"role\":\"system\",\"content\":\"You are an expert business strategist with 20 years of experience.\"},{\"role\":\"user\",\"content\":\"Business Type: {{ $('Get Lead').first().json.business_type }}. Challenge: {{ $('Get Lead').first().json.challenge }}. Previous strategies did not work. Give 3 completely NEW different strategies.\\n\\nFormat:\\nStrategy 1: [title]\\n[explanation]\\n\\nStrategy 2: [title]\\n[explanation]\\n\\nStrategy 3: [title]\\n[explanation]\"}]}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1344,
+        80
+      ],
+      "id": "e79b3dbd-35ae-46ac-8cd7-b5cf129fa33e",
+      "name": "Generate New Strategies"
+    },
+    {
+      "parameters": {
+        "tableId": "strategies",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "lead_id",
+              "fieldValue": "={{ $('Get Lead').first().json.id }}"
+            },
+            {
+              "fieldId": "strategy_text",
+              "fieldValue": "={{ $('Generate New Strategies').first().json.choices[0].message.content }}"
+            },
+            {
+              "fieldId": "strategy_number",
+              "fieldValue": "={{ Math.floor(Date.now() / 1000) }}"
+            },
+            {
+              "fieldId": "sent_at",
+              "fieldValue": "={{ new Date().toISOString() }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        1776,
+        80
+      ],
+      "id": "2688bc58-fb2f-4f1c-9a92-7b679a2a35a0",
+      "name": "Save Strategy",
+      "credentials": {
+        "supabaseApi": {
+          "id": "osSLp9ODRZtwv7JQ",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Get Lead').first().json.email }}",
+        "subject": "Here are your brand new business strategies!",
+        "message": "=<div style=\"font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;\">    <h2 style=\"color: #2c3e50;\">Hi {{ $('Get Lead').first().json.name }},</h2>    <p>We heard the previous strategies did not work. Here are <strong>3 brand new strategies!</strong></p>    <hr style=\"border: 1px solid #eee;\"/>    <h3 style=\"color: #2980b9;\">🔹 Strategy 1</h3>   <p>{{ $('Generate New Strategies').first().json.choices[0].message.content.split('Strategy 2:')[0].replace('Strategy 1:', '').trim() }}</p>    <hr style=\"border: 1px solid #eee;\"/>    <h3 style=\"color: #2980b9;\">🔹 Strategy 2</h3>   <p>{{ $('Generate New Strategies').first().json.choices[0].message.content.split('Strategy 2:')[1].split('Strategy 3:')[0].trim() }}</p>    <hr style=\"border: 1px solid #eee;\"/>    <h3 style=\"color: #2980b9;\">🔹 Strategy 3</h3>   <p>{{ $('Generate New Strategies').first().json.choices[0].message.content.split('Strategy 3:')[1].trim() }}</p>    <hr style=\"border: 1px solid #eee;\"/>    <p>We will check in with you again soon!</p>    <br/>   <p>Best Regards,</p>   <p><strong>Your Business Strategy Team</strong></p>  </div>",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        2160,
+        80
+      ],
+      "id": "e063e602-2ae6-4020-b102-160075e63652",
+      "name": "Send Email",
+      "webhookId": "f2748ab5-be96-4284-b38c-594f13d369f4",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "MFp4YqLd4Pjl1ed2",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "Thank you! New strategies have been sent to your email! 📧",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        2576,
+        80
+      ],
+      "id": "8a588c9d-7eaf-4aa8-9853-11fda676835b",
+      "name": "Respond to Webhook2"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Yes Webhook": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "No Webhook": {
+      "main": [
+        [
+          {
+            "node": "Get Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Lead": {
+      "main": [
+        [
+          {
+            "node": "Generate New Strategies",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate New Strategies": {
+      "main": [
+        [
+          {
+            "node": "Save Strategy",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Strategy": {
+      "main": [
+        [
+          {
+            "node": "Send Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Email": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respond to Webhook2": {
+      "main": [
+        []
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false,
+    "timeSavedMode": "fixed",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "versionId": "d1fa6c7c-8e49-4dfc-aca5-33eeb6a64e58",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "e205e9f877ddd4c76ed529155232fa0f650d22412c83e1e3ce3d93005bcebb9d"
+  },
+  "id": "316gPjlb1lekc6wf",
+  "tags": []
+}
